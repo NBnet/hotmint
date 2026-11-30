@@ -2,7 +2,7 @@
 
 ## Prerequisites
 
-- **Rust** current stable (edition 2024). CI installs `dtolnay/rust-toolchain@stable`. There is no `rust-version` floor.
+- **Rust** the toolchain installed on the host (edition 2024). Neither local builds nor CI check for or install a newer release. There is no `rust-version` floor.
 - **protobuf-compiler** — required at build time by the proto code generation used by `hotmint-abci-proto` and litep2p (e.g. `apt-get install protobuf-compiler`).
 
 ## Installation
