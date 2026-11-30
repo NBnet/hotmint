@@ -38,7 +38,7 @@ postcard = { version = "1.2.0", features = ["alloc"] }
 blake3 = "1.8.8"
 ed25519-dalek = { version = "3.0.0", features = ["serde", "rand_core", "batch"] }
 rand = "0.10.4"
-vsdb = "19.0.4"
+vsdb = "19.0.5"
 litep2p = "0.17.0"
 async-trait = "0.1.92"
 futures = "0.3.34"
