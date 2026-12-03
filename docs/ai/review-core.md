@@ -124,7 +124,6 @@ Enforced project conventions — violations are findings (severity LOW):
 - **Doc-code alignment**: Public API changes must update corresponding docs. When a change adds, removes, or renames a public type, module, or subsystem path, also verify:
   - `AGENTS.md` architecture table (paths, type names, dependency info)
   - `docs/ai/review-core.md` subsystem path mappings
-  - `.agents/skills/x-review/SKILL.md` full-audit subsystem partitioning table
   - `docs/ai/patterns/` guides — referenced file lists and invariants
 
 ## Phase 5: Reporting

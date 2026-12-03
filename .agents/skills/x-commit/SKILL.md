@@ -1,105 +1,61 @@
 ---
 name: x-commit
-description: Self-review all uncommitted hotmint changes, fix every finding, format, bump the patch version, and create a local commit. Use only when the user explicitly invokes $x-commit.
+description: Validate intended worktree changes and create atomic local commits. Use only when the user explicitly invokes $x-commit.
 ---
 
-# Hotmint Self-Reviewing Commit
+# Commit intended changes
 
-Resolve repository paths from the Git root; Markdown links are relative to
-this file. Read invocation arguments from the user prompt.
+Resolve all paths from the Git top level; Markdown links are relative to this
+file. Read the invocation arguments from the user prompt.
 
-This explicit invocation authorizes reviewing the uncommitted diff, fixing
-findings, and creating one local commit. Pushing, tagging, amending, rebasing,
-or modifying other repositories requires the user's explicit request.
+Validate and commit the selected changes locally. Follow the repository's
+release policy for any required version update or local tag.
 
-## Setup
+Registry path: `docs/audit.md` unless the project instructions name another.
 
-Read first:
-[technical-patterns.md](../../../docs/ai/technical-patterns.md) (bug pattern
-reference),
-[review-core.md](../../../docs/ai/review-core.md) (review methodology), and
-[false-positive-guide.md](../../../docs/ai/false-positive-guide.md)
-(candidate refutation).
+## Input
 
-## Execution Protocol
+Optional Git pathspecs from the user prompt. Given pathspecs → only matching
+changes are candidates and everything else is baseline. Empty → all intended
+changes. Reject option-like input and unknown flags; place pathspecs after `--`
+when running Git commands. An unmatched pathspec selects nothing. A summary
+supplied in ordinary prompt text describes the intended commit. Keep explicit
+path restrictions even when the user also supplies a summary.
 
-### 1. Deep Self-Review
+## Preflight
 
-1. Record a baseline (`git status --short`, `git rev-parse HEAD`), then run
-   `git diff HEAD` to collect all uncommitted changes.
-2. If the diff is empty, report "nothing to commit" and stop.
-3. Identify ALL affected subsystems via the crate-path table in
-   [x-review](../x-review/SKILL.md) and read the matching guide under
-   `docs/ai/patterns/` for each.
-4. Perform the full regression analysis from `review-core.md`:
-   - **Classify** each change (safety, liveness, persistence, control flow, etc.)
-   - **Invariant check** — safety/liveness/persistence invariants
-   - **Boundary conditions** — genesis, epoch boundary, n=4, empty block
-   - **Failure paths** — pacemaker still fires? Consensus state consistent?
-   - **Concurrency** — parking_lot guard across `.await`? Channel capacity?
-     Lock ordering?
-5. Check cross-cutting concerns: crash safety (fsync? recovery correct?),
-   performance (vote processing / QC formation latency), API compatibility
-   (Application trait changes).
-6. Enforce style rules: no `#[allow(...)]`, imports over inline paths
-   (3+ uses), grouped imports, doc-code alignment for public API changes.
-7. Audit any added/modified `unsafe` blocks.
-8. Refute every finding against `false-positive-guide.md` — retain only
-   findings with concrete evidence.
+Run `git status --short --branch` and record the staged, unstaged, and
+untracked baseline plus the starting `HEAD` and the current version. Identify
+owned paths and hunks; preserve staged boundaries and unrelated work. If
+nothing is intended and no version step is owed, report that and stop.
 
-### 2. Fix All Findings
+## Protocol
 
-For EVERY confirmed finding (CRITICAL, HIGH, MEDIUM, or LOW):
+1. **Freeze units.** Split the intended diff into coherent units by root cause
+   or behavior, each with its tests and documentation. Freeze each unit's
+   paths and hunks before editing.
+2. **Review each unit.** Read full implementations, callers, and the owning
+   contracts. Check invariants, boundary and failure paths, concurrency and
+   global state, feature isolation, and public or persisted compatibility.
+   Refute candidates against the evidence before acting; merge same-root
+   findings.
+3. **Defer repairs.** Report confirmed defects with their locations
+   and leave the affected unit for repair. Where a registry exists, record an
+   actionable finding according to its rules. Continue with independent units.
+4. **Validate.** Run the repository's formatting, lint, build, and test
+   gates for the affected surface. Validate in a disposable worktree when
+   other dirty baseline could affect the result. Format only owned files.
+5. **Commit.** Stage exact paths or hunks, inspect `git diff --cached`
+   (including `--check`), and commit with the repository's configured identity
+   and message style. One root cause per commit. Preserve unrelated staged hunks:
+   use an isolated index or worktree if other changes are already staged.
+   When overlap cannot be separated safely, leave it untouched, report it, and
+   continue with independent units.
+6. **Finalize.** Review the aggregate diff once, then complete the owed version
+   or release step under the repository's policy. Reuse unchanged-state
+   results; a composing `$x-overhaul` owns finalization for its invocation.
 
-1. Fix completely — no TODOs, no "fix later", no partial fixes.
-2. Re-run `git diff HEAD` and repeat the review on the new diff.
-3. Fix any new findings introduced by the fixes. Iterate until clean.
-4. Report the final list of fixes applied.
+## Report
 
-### 3. Format
-
-Run `make fmt`.
-
-### 4. Bump Patch Version — MANDATORY
-
-1. Run `git diff HEAD --name-only` — if it lists any `.rs` file, a version
-   bump is required. Skip only if every changed file is non-code (`.md`,
-   version-only `.toml`, etc.).
-2. Read `version = "X.Y.Z"` under `[workspace.package]` in `Cargo.toml`.
-3. Compute `NEW = X.Y.(Z+1)` (e.g., `0.8.7` → `0.8.8`).
-4. Set `version = "NEW"` under `[workspace.package]`.
-5. Verify by grepping the file for the NEW version string; fix any mismatch
-   before continuing.
-
-### 5. Commit
-
-1. Run `git diff HEAD --stat` and `git log -5 --oneline` for scope and
-   commit style.
-2. Draft a message following the repo's existing style (type prefix:
-   `fix:`, `feat:`, `style:`, `refactor:`, etc.); summarize the "why",
-   keep the subject to 1–2 sentences, add a body for multi-subsystem work.
-3. Stage specific files with `git add` (not `-A`).
-4. Commit with a HEREDOC — **no co-author line**:
-
-```
-git commit -m "$(cat <<'EOF'
-<commit message here>
-EOF
-)"
-```
-
-5. Run `git status` to verify the commit succeeded.
-
-Do not push, tag, amend, or rewrite history unless the user explicitly
-requests it; an explicit request authorizes the operation.
-
-## Output Format
-
-```
-## Self-Review Commit Summary
-
-**Reviewed**: <number of files changed>
-**Subsystems**: <list>
-**Findings**: <N found, N fixed> (or "0 — clean")
-**Commit**: <short hash> <subject line>
-```
+Scope, units held for repair, validation run, compatibility impact, commit hashes and
+subjects, version outcome, and the baseline left untouched.

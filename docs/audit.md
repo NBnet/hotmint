@@ -1,6 +1,6 @@
 # Audit Findings
 
-> Auto-managed by $x-review and $x-fix.
+> Maintained by $x-fix, $x-commit and $x-overhaul.
 > Historical audit rounds (formerly in `docs/security-audit-and-roadmap.md`) consolidated here.
 > Earlier rounds (C-1..C-7, H-1..H-12, R-1, A-1..A-8, B-1..B-3, C2-1..C2-5) were resolved prior to Round 3 and are not itemized.
 
